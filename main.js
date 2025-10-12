@@ -1,3 +1,18 @@
+// Minimap three-state toggle logic
+let minimapState = 0; // 0: off, 1: on, 2: on with filenames
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'm' || e.key === 'M') {
+    const minimap = document.getElementById('minimap');
+    if (minimap) {
+      minimapState = (minimapState + 1) % 3;
+      if (minimapState === 0) {
+        minimap.style.display = 'none';
+      } else {
+        minimap.style.display = '';
+      }
+    }
+  }
+});
 // main.js
 
 // Assuming enemies.js has been included as a script before this file
@@ -114,13 +129,69 @@ function updateHUD() {
   }
 }
 
+function drawMinimap() {
+  const minimap = document.getElementById('minimap');
+  if (!minimap || !spacecraft) return;
+  const ctx = minimap.getContext('2d');
+  ctx.clearRect(0, 0, minimap.width, minimap.height);
+
+  // Define the area of space to show on the minimap
+  const mapSize = 1000; // How much of the world to show (in world units)
+
+  // Center of the minimap is the player
+  const playerX = spacecraft.position.x;
+  const playerZ = spacecraft.position.z;
+
+  // Draw player
+  ctx.fillStyle = '#39ff14'; // neon green
+  ctx.beginPath();
+  ctx.arc(minimap.width/2, minimap.height/2, 20, 0, 2 * Math.PI);
+  ctx.fill();
+
+  // Draw AudioPoints from audio_manager.js
+  if (typeof points !== 'undefined' && Array.isArray(points)) {
+    ctx.globalAlpha = 0.5;
+    points.forEach(point => {
+      if (typeof point.x === 'number' && typeof point.z === 'number' && typeof point.maxDistance === 'number') {
+        const dx = ((point.x - playerX) / mapSize) * minimap.width + minimap.width/2;
+        const dz = ((point.z - playerZ) / mapSize) * minimap.height + minimap.height/2;
+        // Scale the maxDistance to minimap size (diameter)
+        const diameter = (point.maxDistance / mapSize) * minimap.width * 2;
+        // Calculate distance from player to point
+        const dist = Math.sqrt(
+          Math.pow(spacecraft.position.x - point.x, 2) +
+          Math.pow(spacecraft.position.y - (point.y || 0), 2) +
+          Math.pow(spacecraft.position.z - point.z, 2)
+        );
+        ctx.strokeStyle = dist < point.maxDistance ? 'red' : '#39ff14';
+        ctx.beginPath();
+        ctx.arc(dx, dz, diameter/2, 0, 2 * Math.PI);
+        ctx.stroke();
+        // Draw filename if minimapState === 2
+        if (minimapState === 2 && point.audio && point.audio.src) {
+          // Extract filename from src (remove path)
+          let filename = point.audio.src.split('/').pop();
+          // If running from file://, src may be a full path, so just get after last slash or backslash
+          if (filename.includes('\\')) filename = filename.split('\\').pop();
+          ctx.save();
+          ctx.globalAlpha = 1.0;
+          ctx.font = 'bold 24px monospace';
+          ctx.fillStyle = '#39ff14';
+          ctx.textAlign = 'center';
+          ctx.fillText(filename, dx, dz - diameter/2 - 10);
+          ctx.restore();
+        }
+      }
+    });
+    ctx.globalAlpha = 1.0;
+  }
+}
+
 function animate() {
   requestAnimationFrame(animate);
 
-    updateCameraRotation(); // Smoothly update camera rotation
-  // Update the portal and warp views, pass the player (spacecraft) to the updatePortals function
+  updateCameraRotation(); // Smoothly update camera rotation
   updatePortals(renderer, scene, spacecraft);  // Now we pass the player object to update portals
-  
   updatePlayer(pitch, roll, speed);  // Update the player-controlled object
 
   camera.position.x = spacecraft.position.x;
@@ -135,18 +206,14 @@ function animate() {
 
   checkPortalCollision(spacecraft);  // Check portal collision
   checkWarpCollision(spacecraft);  // Check warp collision
-  
   checkAsteroidCollision(spacecraft);  // Check asteroid collision
   checkNebulaCollision(spacecraft);  // Check nebula collision
   checkShapeCollision(spacecraft);  // Check shape collision
   checkProximityAndPlaySound(spacecraft.position);  // Check proximity and play sound
   updateDusts(spacecraft);  // Update dusts
-
   updateEnemies();  // Update enemies and their projectiles
-
   animateShapes();  // Animate shapes
-
   updateHUD();  // Update HUD with current coordinates
-
+  drawMinimap(); // Draw the minimap overlay
   renderer.render(scene, camera);
 }
