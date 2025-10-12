@@ -1,3 +1,27 @@
+// Draw worlds as neon green rings (outlines) on the minimap
+  if (typeof window.worlds !== 'undefined' && Array.isArray(window.worlds)) {
+    window.worlds.forEach(world => {
+      if (world && world.position && world.geometry && world.geometry.parameters && typeof world.geometry.parameters.radius === 'number') {
+        const wx = world.position.x;
+        const wz = world.position.z;
+        const wradius = world.geometry.parameters.radius;
+        const dx = ((wx - playerX) / mapSize) * minimap.width + minimap.width/2;
+        const dz = ((wz - playerZ) / mapSize) * minimap.height + minimap.height/2;
+        let pixelRadius = (wradius / mapSize) * minimap.width;
+        if (pixelRadius < 3) pixelRadius = 3;
+        ctx.save();
+        ctx.globalAlpha = 0.7;
+        ctx.beginPath();
+        ctx.arc(dx, dz, pixelRadius, 0, 2 * Math.PI);
+        ctx.strokeStyle = '#39ff14';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.globalAlpha = 1.0;
+        ctx.restore();
+      }
+    });
+  }
+  // Draw worlds using their textures, scaled to their size
 // Minimap three-state toggle logic
 let minimapState = 0; // 0: off, 1: on, 2: on with filenames
 document.addEventListener('keydown', function(e) {

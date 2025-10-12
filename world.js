@@ -67,3 +67,6 @@ function createWorlds(scene) {
 
 // Usage example:
 // createWorlds(scene);
+
+// Ensure worlds is globally accessible for other scripts (e.g., minimap)
+window.worlds = worlds;
