@@ -155,12 +155,17 @@ function drawMinimap() {
       if (typeof point.x === 'number' && typeof point.z === 'number' && typeof point.maxDistance === 'number') {
         const dx = ((point.x - playerX) / mapSize) * minimap.width + minimap.width/2;
         const dz = ((point.z - playerZ) / mapSize) * minimap.height + minimap.height/2;
-        // Scale the maxDistance to minimap size (diameter)
-        const diameter = (point.maxDistance / mapSize) * minimap.width * 2;
-        // Calculate distance from player to point
+        // Calculate vertical (Y) distance
+        const dy = (spacecraft.position.y - (point.y || 0));
+        // If vertical distance is greater than maxDistance, don't draw the ring
+        if (Math.abs(dy) > point.maxDistance) return;
+        // Calculate effective XZ radius at this Y level
+        const effectiveRadius = Math.sqrt(Math.max(0, point.maxDistance * point.maxDistance - dy * dy));
+        const diameter = (effectiveRadius / mapSize) * minimap.width * 2;
+        // Calculate full 3D distance for color
         const dist = Math.sqrt(
           Math.pow(spacecraft.position.x - point.x, 2) +
-          Math.pow(spacecraft.position.y - (point.y || 0), 2) +
+          Math.pow(dy, 2) +
           Math.pow(spacecraft.position.z - point.z, 2)
         );
         ctx.strokeStyle = dist < point.maxDistance ? 'red' : '#39ff14';
@@ -171,12 +176,11 @@ function drawMinimap() {
         if (minimapState === 2 && point.audio && point.audio.src) {
           // Extract filename from src (remove path)
           let filename = point.audio.src.split('/').pop();
-          // If running from file://, src may be a full path, so just get after last slash or backslash
           if (filename.includes('\\')) filename = filename.split('\\').pop();
           ctx.save();
           ctx.globalAlpha = 1.0;
-          ctx.font = 'bold 24px monospace';
-          ctx.fillStyle = '#39ff14';
+          ctx.font = '22px monospace'; // less bold
+          ctx.fillStyle = dist < point.maxDistance ? 'red' : '#39ff14';
           ctx.textAlign = 'center';
           ctx.fillText(filename, dx, dz - diameter/2 - 10);
           ctx.restore();
